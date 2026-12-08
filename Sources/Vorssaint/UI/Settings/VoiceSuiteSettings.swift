@@ -140,7 +140,12 @@ private struct VoiceUpdateSettings: View {
 
     var body: some View {
         SettingsCard {
-            SettingsRow(symbol: "arrow.clockwise", title: "Chota \(AppInfo.version)", caption: message) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Chota \(AppInfo.version)").font(.headline)
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
                 Button(tr("Проверить обновления", "Check for updates")) { Task { await updates.check() } }
                     .disabled(updates.checking)
             }
