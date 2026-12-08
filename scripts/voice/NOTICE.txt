@@ -1,0 +1,8 @@
+Chota is a modified GPL-3.0-or-later application based on Vorssaint.
+Copyright (C) 2026 Vorssaint and contributors. Source and component versions
+are available at https://github.com/qqhgdkktu/chota-app.
+
+The MIT speech engine and its GGUF model are separate components. Their revisions
+are recorded in VoiceUpstreams.json. Meeting audio capture adapts MIT code from
+Whytap. The optional locally built face-unlock component has separate terms and
+is restricted to personal, non-commercial use.

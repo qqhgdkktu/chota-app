@@ -1,0 +1,14 @@
+{
+  "components": [
+    {"id": "vorssaint", "label": "Vorssaint", "repository": "vorssaint/vorssaint-utils", "version": "v3.4.6"},
+    {"id": "handy", "label": "Handy", "repository": "cjpais/Handy", "version": "v0.10.3"},
+    {"id": "whytap", "label": "Whytap", "repository": "AbsoluteMode/whytap", "version": "v2.2.33"},
+    {"id": "recognizeme", "label": "RecognizeMe", "repository": "RyouDYFZ/RecognizeMe", "version": "v1.3.1"}
+  ],
+  "model": {
+    "repository": "handy-computer/gigaam-v3-e2e-rnnt-gguf",
+    "revision": "f719d70812344f4d0fb8c11c0887b190501a7465",
+    "file": "gigaam-v3-e2e-rnnt-Q8_0.gguf",
+    "sha256": "78d63b47723b7f8d78c6113a6ef983b5a86e2a86f6c273e1f5cb6967b1c4467a"
+  }
+}

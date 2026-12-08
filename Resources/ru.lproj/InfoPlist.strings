@@ -1,0 +1,24 @@
+/* macOS Automation permission prompt. */
+"NSAppleEventsUsageDescription" = "Chota использует Автоматизацию для перемещения файлов, отправки объектов в Корзину, открытия запрошенных команд и управления воспроизведением в ваших медиаприложениях.";
+
+/* macOS Screen & System Audio Recording permission prompt. */
+"NSAudioCaptureUsageDescription" = "Chota использует звук Mac для записи встреч, микшера, записи экрана и визуализации музыки.";
+
+/* macOS Bluetooth permission prompt. */
+"NSBluetoothAlwaysUsageDescription" = "Chota использует Bluetooth только для чтения заряда подключённых периферийных устройств. Ничего не покидает ваш Mac.";
+
+/* macOS Microphone permission prompt. */
+"NSMicrophoneUsageDescription" = "Chota записывает микрофон для диктовки и встреч, которые вы запускаете. Речь распознаётся на этом Mac.";
+
+/* macOS Camera permission prompt. */
+"NSCameraUsageDescription" = "Chota показывает вашу камеру только в открытом вами окне предпросмотра, чтобы вы могли проверить, как выглядите перед звонком. Ничего не записывается и не покидает ваш Mac.";
+
+/* macOS Downloads folder permission prompt. */
+"NSDownloadsFolderUsageDescription" = "Chota проверяет локальные метаданные в Загрузках, чтобы просматривать, упорядочивать или перемещать в Корзину только выбранные вами подтверждённые файлы WhatsApp. Очистка также ищет забытые снимки экрана, если вы сохраняете их сюда.";
+
+/* macOS user-selected organizer destination prompts. */
+"NSDesktopFolderUsageDescription" = "Chota упорядочивает подтверждённые загрузки WhatsApp в папке назначения, которую вы явно выбираете. Очистка также ищет забытые снимки экрана, если вы сохраняете их сюда.";
+"NSDocumentsFolderUsageDescription" = "Chota упорядочивает подтверждённые загрузки WhatsApp в папке назначения, которую вы явно выбираете. Очистка также ищет забытые снимки экрана, если вы сохраняете их сюда.";
+"NSNetworkVolumesUsageDescription" = "Chota упорядочивает подтверждённые загрузки WhatsApp в папке назначения, которую вы явно выбираете. Очистка также ищет забытые снимки экрана, если вы сохраняете их сюда.";
+"NSRemovableVolumesUsageDescription" = "Chota упорядочивает подтверждённые загрузки WhatsApp в папке назначения, которую вы явно выбираете. Очистка также ищет забытые снимки экрана, если вы сохраняете их сюда.";
+"NSCalendarsFullAccessUsageDescription" = "Показывает предстоящие встречи в верхней части экрана. События календаря остаются на этом Mac.";
