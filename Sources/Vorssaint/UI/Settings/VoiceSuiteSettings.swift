@@ -108,6 +108,11 @@ private struct VoiceDictationSettings: View {
     }
 
     private func saveShortcut(_ candidate: GlobalShortcut) {
+        guard VoiceDictationShortcut.canRegister(candidate) else {
+            shortcutError = tr("Выбери сочетание, которое не используется для редактирования текста.",
+                               "Choose a shortcut that isn't used for editing text.")
+            return
+        }
         if candidate != shortcuts.shortcut {
             if let conflict = GlobalShortcutRole.conflict(for: candidate, excluding: nil) {
                 shortcutError = String(format: l10n.s.shortcutConflictFormat, conflict.title(l10n.s))

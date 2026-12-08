@@ -1,3 +1,18 @@
+import Carbon.HIToolbox
+
+enum VoiceDictationShortcut {
+    static let fallback = GlobalShortcut(keyCode: Int64(kVK_Space), modifiers: [.control, .option])
+
+    static func canRegister(_ shortcut: GlobalShortcut) -> Bool {
+        guard shortcut.isValid, !shortcut.isStandardPasteCommand else { return false }
+        let editingKeys = [kVK_ANSI_A, kVK_ANSI_C, kVK_ANSI_X, kVK_ANSI_Z]
+        if shortcut.modifiers == .command && editingKeys.contains(Int(shortcut.keyCode)) {
+            return false
+        }
+        return shortcut.modifiers != [.command, .shift] || shortcut.keyCode != Int64(kVK_ANSI_Z)
+    }
+}
+
 enum VoiceDictationMode: String, CaseIterable {
     case toggle, hold
 }

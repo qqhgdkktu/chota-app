@@ -11,10 +11,11 @@ final class VoiceSuiteController: ObservableObject {
     let meetings = VoiceMeetings()
     let face = VoiceFace()
     let updates = VoiceUpdates()
-    static let defaultShortcut = GlobalShortcut(keyCode: Int64(kVK_Space), modifiers: [.control, .option])
-    @Published private(set) var shortcut = GlobalShortcut.saved(
-        for: DefaultsKey.chotaDictationShortcut, fallback: VoiceSuiteController.defaultShortcut
-    )
+    static let defaultShortcut = VoiceDictationShortcut.fallback
+    @Published private(set) var shortcut: GlobalShortcut = {
+        let saved = GlobalShortcut.saved(for: DefaultsKey.chotaDictationShortcut, fallback: VoiceDictationShortcut.fallback)
+        return VoiceDictationShortcut.canRegister(saved) ? saved : VoiceDictationShortcut.fallback
+    }()
     @Published private(set) var shortcutActive = false
     @Published private(set) var dictationMode =
         UserDefaults.standard.string(forKey: DefaultsKey.chotaDictationMode)
@@ -74,7 +75,7 @@ final class VoiceSuiteController: ObservableObject {
 
     /// Register the candidate first so an occupied key leaves the old shortcut intact.
     func setShortcut(_ candidate: GlobalShortcut) -> Bool {
-        guard candidate.isValid, !dictation.isBusy, pendingStart == nil else { return false }
+        guard VoiceDictationShortcut.canRegister(candidate), !dictation.isBusy, pendingStart == nil else { return false }
         if candidate == shortcut && shortcutActive { return true }
         guard !ShortcutCapture.isCapturing, registerShortcut(candidate) else { return false }
         shortcut = candidate

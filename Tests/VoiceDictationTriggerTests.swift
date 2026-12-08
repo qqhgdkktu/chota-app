@@ -1,5 +1,16 @@
+import Carbon.HIToolbox
+
 enum VoiceDictationTriggerTests {
     static func run(_ suite: TestSuite) {
+        let paste = GlobalShortcut(keyCode: Int64(kVK_ANSI_V), modifiers: .command)
+        let copy = GlobalShortcut(keyCode: Int64(kVK_ANSI_C), modifiers: .command)
+        let custom = GlobalShortcut(keyCode: Int64(kVK_ANSI_V), modifiers: [.control, .option])
+        suite.expect(!VoiceDictationShortcut.canRegister(paste) && !VoiceDictationShortcut.canRegister(copy),
+                     "dictation never registers the standard paste or copy shortcuts")
+        suite.expect(VoiceDictationShortcut.canRegister(custom)
+                         && VoiceDictationShortcut.canRegister(VoiceDictationShortcut.fallback),
+                     "the default and a custom chord using an editing key remain valid")
+
         var toggle = VoiceDictationKeyGesture()
         suite.expect(toggle.receive(pressed: true, mode: .toggle, phase: .ready) == .start,
                      "press-to-toggle starts recording on the first press")

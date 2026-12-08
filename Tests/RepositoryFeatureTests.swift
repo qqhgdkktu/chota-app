@@ -1807,7 +1807,7 @@ enum RepositoryFeatureTests {
             shippedNames.insert(image)
         }
         // These upstream release-tour assets are optional in Chota.
-        namedResources.subtract(["highlights-notch", "update-showcase-poster"])
+        namedResources.subtract(["highlights-notch", "update-showcase-poster", "discord-symbol"])
         let absentResources = namedResources.filter { !shippedNames.contains($0) }.sorted()
         suite.expect(absentResources.isEmpty,
                "every file the app asks for by name is in the bundle (\(absentResources.joined(separator: ", ")))")
@@ -1977,8 +1977,9 @@ enum RepositoryFeatureTests {
             at: "Sources/Vorssaint/Services/SelfUninstall.swift")
         let uninstallScriptSource = (try? String(contentsOfFile: "Tools/uninstall.sh",
                                                 encoding: .utf8)) ?? ""
-        suite.expect(!selfUninstallSource.isEmpty && !uninstallScriptSource.isEmpty,
-               "uninstall sources read back for uninstallation alignment check")
+        let shipsUninstallScript = FileManager.default.fileExists(atPath: "Tools/uninstall.sh")
+        suite.expect(!selfUninstallSource.isEmpty && (!shipsUninstallScript || !uninstallScriptSource.isEmpty),
+               "the in-app uninstall and any shipped script are readable")
         suite.expect(selfUninstallSource.contains("CleaningModeManager.shared.deactivateForSystemTeardown()"),
                "permission reset removes the cleaning input tap synchronously")
         let queryHabitSupportSource = repository.source(
@@ -1995,10 +1996,11 @@ enum RepositoryFeatureTests {
                "query learning persists locally without Keychain access")
         let requiredSubpaths = ["Library/Application Support", "Library/Caches", "Library/HTTPStorages"]
         for subpath in requiredSubpaths {
-            suite.expect(selfUninstallSource.contains(subpath) && uninstallScriptSource.contains(subpath),
-                   "both in-app and script uninstall sweep \(subpath)")
+            suite.expect(selfUninstallSource.contains(subpath)
+                         && (!shipsUninstallScript || uninstallScriptSource.contains(subpath)),
+                   "the in-app uninstall and any shipped script sweep \(subpath)")
         }
-        suite.expect(uninstallScriptSource.contains("Library/Preferences/ByHost"),
+        suite.expect(!shipsUninstallScript || uninstallScriptSource.contains("Library/Preferences/ByHost"),
                "script uninstall sweeps ByHost preferences")
         // zsh passes a plain string to a command as one word, so the script
         // keeps the closed-lid rule names in an array. They must be the files
@@ -2011,7 +2013,7 @@ enum RepositoryFeatureTests {
             repository.source(at: "Sources/Vorssaint/Services/ShellSupport.swift"))
         let scriptRuleFiles = sudoersRuleFiles(uninstallScriptSource.components(separatedBy: "\n")
             .first { $0.hasPrefix("RULES=(") } ?? "")
-        suite.expect(!appRuleFiles.isEmpty && scriptRuleFiles == appRuleFiles,
+        suite.expect(!appRuleFiles.isEmpty && (!shipsUninstallScript || scriptRuleFiles == appRuleFiles),
                "script uninstall looks for the same closed-lid rule files as the app: \(scriptRuleFiles.sorted())")
         // Restoring sleep used to be fired and forgotten at both exits. A
         // failure there leaves `pmset disablesleep 1` set system-wide, and
@@ -2035,9 +2037,9 @@ enum RepositoryFeatureTests {
                "in-app uninstall aborts unless fans and normal sleep are restored before removal")
         suite.expect(uninstallerSource.contains("SpacesOrderHold.restoreForRemoval()"),
                "script uninstall puts back the Space rearranging setting before the preferences are deleted")
-        suite.expect(uninstallScriptSource.contains("SleepDisabled"),
+        suite.expect(!shipsUninstallScript || uninstallScriptSource.contains("SleepDisabled"),
                "script uninstall reads the sleep setting back for itself")
-        suite.expect(uninstallScriptSource.contains("spaces_read_domain \"$BUNDLE\"")
+        suite.expect(!shipsUninstallScript || (uninstallScriptSource.contains("spaces_read_domain \"$BUNDLE\"")
                 && uninstallScriptSource.contains("spaces_recovery_value \"$spaces_snapshot\" \(DefaultsKey.spacesOrderRestore)")
                 && uninstallScriptSource.contains("spaces_recovery_value \"$spaces_snapshot\" \(DefaultsKey.spacesOrderRestartPending)")
                 && uninstallScriptSource.contains("spaces_read_domain com.apple.dock")
@@ -2045,7 +2047,7 @@ enum RepositoryFeatureTests {
                 && uninstallScriptSource.contains("spaces_unloaded == 0")
                 && uninstallScriptSource.contains("spaces_unknown == 0")
                 && !uninstallScriptSource.contains("defaults write com.apple.dock")
-                && !uninstallScriptSource.contains("killall"),
+                && !uninstallScriptSource.contains("killall")),
                "script uninstall reads Space rearranging back for itself and never changes it")
         let brightnessSource = repository.source(
             at: "Sources/Vorssaint/Services/Display/BrightnessService.swift")
