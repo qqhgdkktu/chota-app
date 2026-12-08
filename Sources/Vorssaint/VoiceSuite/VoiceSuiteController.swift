@@ -55,7 +55,7 @@ final class VoiceSuiteController: ObservableObject {
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))
         ]
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
+        InstallEventHandler(GetEventDispatcherTarget(), { _, event, userData in
             guard let event, let userData else { return OSStatus(eventNotHandledErr) }
             var key = EventHotKeyID()
             let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
@@ -111,7 +111,7 @@ final class VoiceSuiteController: ObservableObject {
         let key = EventHotKeyID(signature: 0x5653_5643, id: nextID)
         var ref: EventHotKeyRef?
         let status = RegisterEventHotKey(candidate.carbonKeyCode, candidate.carbonModifiers, key,
-                                         GetApplicationEventTarget(), 0, &ref)
+                                         GetEventDispatcherTarget(), 0, &ref)
         guard status == noErr, let ref else { return false }
         if let hotKey { UnregisterEventHotKey(hotKey) }
         hotKey = ref

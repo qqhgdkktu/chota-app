@@ -9,7 +9,8 @@ enum VoiceDictationShortcut {
         if shortcut.modifiers == .command && editingKeys.contains(Int(shortcut.keyCode)) {
             return false
         }
-        return shortcut.modifiers != [.command, .shift] || shortcut.keyCode != Int64(kVK_ANSI_Z)
+        let shiftedEditingKeys = [kVK_ANSI_V, kVK_ANSI_Z]
+        return shortcut.modifiers != [.command, .shift] || !shiftedEditingKeys.contains(Int(shortcut.keyCode))
     }
 }
 
