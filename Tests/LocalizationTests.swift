@@ -11,7 +11,8 @@ enum LocalizationTests {
     ]
 
     static func fields(_ value: Any) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: Mirror(reflecting: value).children.compactMap {
+        if let text = value as? String { return ["value": text] }
+        return Dictionary(uniqueKeysWithValues: Mirror(reflecting: value).children.compactMap {
             guard let name = $0.label, let text = $0.value as? String else { return nil }
             return (name, text)
         })

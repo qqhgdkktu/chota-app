@@ -164,6 +164,7 @@ struct MetricsTests {
             }),
             ("settings", {
                 SettingsFeatureTests.run(suite)
+                VoiceDictationTriggerTests.run(suite)
                 SettingsSearchCoverageTests.run(suite)
                 RadialFilePickerTests.run(suite)
                 SettingsWindowTests.run { suite.expect($0, $1) }

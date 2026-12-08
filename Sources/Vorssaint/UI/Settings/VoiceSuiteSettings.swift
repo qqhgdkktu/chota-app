@@ -11,7 +11,7 @@ struct VoiceSuiteSettings: View {
                 Text(page.title(in: l10n.language)).font(.title2.bold())
                 switch page {
                 case .dictation:
-                    VoiceDictationSettings(dictation: suite.dictation, models: suite.models, shortcutActive: suite.shortcutActive)
+                    VoiceDictationSettings(dictation: suite.dictation, models: suite.models, shortcuts: suite)
                 case .models:
                     VoiceModelSettings(models: suite.models)
                 case .meetings:
@@ -34,14 +34,59 @@ struct VoiceSuiteSettings: View {
 private struct VoiceDictationSettings: View {
     @ObservedObject var dictation: VoiceDictation
     @ObservedObject var models: VoiceModels
-    let shortcutActive: Bool
+    @ObservedObject var shortcuts: VoiceSuiteController
+    @ObservedObject private var l10n = L10n.shared
+    @State private var changingShortcut = false
+    @State private var shortcutError: String?
+
+    private func tr(_ ru: String, _ en: String) -> String { VoiceCopy.text(ru, en, language: l10n.language) }
 
     var body: some View {
-        let text = FeatureStrings.voiceSettings(L10n.shared.language)
+        let text = FeatureStrings.voiceSettings(l10n.language)
         SettingsCard {
-            SettingsRow(symbol: "mic", title: text.localRecognition,
-                        caption: shortcutActive ? VoiceCopy.text("Удерживай ⌃⌥Пробел, чтобы диктовать в текущее поле.", "Hold ⌃⌥Space to dictate into the current field.")
-                            : VoiceCopy.text("Сочетание ⌃⌥Пробел занято.", "The ⌃⌥Space shortcut is in use.")) {
+            HStack {
+                Text(tr("Сочетание для диктовки", "Dictation shortcut"))
+                Spacer()
+                ShortcutRecorderButton(shortcut: shortcuts.shortcut,
+                                       isEnabled: !dictation.isBusy,
+                                       waitingTitle: l10n.s.shortcutPressKeys,
+                                       notCapturedAction: { shortcutError = l10n.s.shortcutNotCaptured },
+                                       recordingChanged: { listening in
+                                           changingShortcut = listening
+                                           if listening { shortcutError = nil }
+                                       },
+                                       invalidAction: { shortcutError = l10n.s.shortcutInvalid },
+                                       captureAction: saveShortcut)
+                    .frame(width: 132)
+                    .accessibilityLabel(tr("Изменить сочетание для диктовки", "Change dictation shortcut"))
+                    .accessibilityValue(shortcuts.shortcut.displayString)
+                Button(l10n.s.shortcutReset) { saveShortcut(VoiceSuiteController.defaultShortcut) }
+                    .disabled(dictation.isBusy || shortcuts.shortcut == VoiceSuiteController.defaultShortcut)
+            }
+            if let shortcutError {
+                Text(shortcutError).font(.caption).foregroundStyle(.orange)
+            } else if changingShortcut {
+                Text(ShortcutRecordingCaption.text(l10n.s, canClear: false))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if !shortcuts.shortcutActive {
+                Text(tr("Сочетание занято. Выбери другое.", "This shortcut is in use. Choose another."))
+                    .font(.caption).foregroundStyle(.orange)
+            }
+
+            Picker(tr("Как запускать диктовку", "How to start dictation"), selection: Binding(
+                get: { shortcuts.dictationMode }, set: { shortcuts.setDictationMode($0) }
+            )) {
+                Text(tr("По нажатию", "Press to toggle")).tag(VoiceDictationMode.toggle)
+                Text(tr("Удерживать", "Hold to dictate")).tag(VoiceDictationMode.hold)
+            }
+            .pickerStyle(.segmented)
+            .disabled(dictation.isBusy)
+            Text(shortcuts.dictationMode.shortcutHint(shortcuts.shortcut, language: l10n.language))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+
+        SettingsCard {
+            SettingsRow(symbol: "mic", title: text.localRecognition) {
                 HStack {
                     Button(dictation.isRecording ? VoiceCopy.text("Готово", "Done") : VoiceCopy.text("Начать диктовку", "Start dictation")) {
                         Task {
@@ -61,6 +106,22 @@ private struct VoiceDictationSettings: View {
             }
         }
     }
+
+    private func saveShortcut(_ candidate: GlobalShortcut) {
+        if candidate != shortcuts.shortcut {
+            if let conflict = GlobalShortcutRole.conflict(for: candidate, excluding: nil) {
+                shortcutError = String(format: l10n.s.shortcutConflictFormat, conflict.title(l10n.s))
+                return
+            }
+            if candidate.conflictsWithSystemShortcut {
+                shortcutError = String(format: l10n.s.shortcutConflictFormat, "macOS")
+                return
+            }
+        }
+        shortcutError = shortcuts.setShortcut(candidate) ? nil
+            : tr("Не удалось назначить сочетание. Попробуй другое.", "Couldn’t assign this shortcut. Try another.")
+    }
+
 }
 
 private struct VoiceMeetingSettings: View {

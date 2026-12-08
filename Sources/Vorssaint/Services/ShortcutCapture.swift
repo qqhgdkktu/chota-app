@@ -22,6 +22,9 @@ enum ShortcutCapture {
     static func begin() {
         guard !isCapturing else { return }
         isCapturing = true
+        #if VORSSAINT_VOICE
+        MainActor.assumeIsolated { VoiceSuiteController.shared.suspendShortcut() }
+        #endif
         // A flag inside the routing, not a teardown: rebuilding the tap per
         // recording would churn the system keyboard path (issue #275).
         AppSwitcher.shared.setCapturingShortcut(true)
@@ -41,5 +44,8 @@ enum ShortcutCapture {
         isCapturing = false
         AppSwitcher.shared.setCapturingShortcut(false)
         FeatureRuntime.shared.sync(GlobalShortcutRole.featuresToSilenceWhileRecording)
+        #if VORSSAINT_VOICE
+        MainActor.assumeIsolated { VoiceSuiteController.shared.resumeShortcut() }
+        #endif
     }
 }

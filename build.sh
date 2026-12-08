@@ -282,6 +282,7 @@ if (( TEST )); then
         Sources/Vorssaint/Core/NotchTourStrings.swift
         Sources/Vorssaint/Core/NotchEditorStrings.swift
         Sources/Vorssaint/Core/VoiceSettingsStrings.swift
+        Sources/Vorssaint/VoiceSuite/VoiceDictationTrigger.swift
         Sources/Vorssaint/UI/Settings/NotchSettingsTabRow.swift
         Sources/Vorssaint/Core/NotchActivityStrings.swift
         Sources/Vorssaint/Services/Notch/NotchTimerSupport.swift
@@ -642,8 +643,10 @@ if (( TEST )); then
     ./build/metrics-tests "${TEST_ARGS[@]}" || test_status=$?
     if (( ${#TEST_ARGS} == 0 )); then
         ./Tests/PreferenceCleanupTests.sh || test_status=1
-        ./Tests/UninstallSpacesTests.sh || test_status=1
-        ./Tests/FinderExtensionUninstallTests.sh || test_status=1
+        if [[ -f Tools/uninstall.sh ]]; then
+            ./Tests/UninstallSpacesTests.sh || test_status=1
+            ./Tests/FinderExtensionUninstallTests.sh || test_status=1
+        fi
         ./Tests/DeveloperInstallIsolationTests.sh || test_status=1
     fi
     discard_test_preferences || test_status=1

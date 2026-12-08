@@ -660,7 +660,9 @@ enum SettingsDirectory {
         #if VORSSAINT_VOICE
         let voice = FeatureStrings.voiceSettings(language)
         let voiceKeywords: [VoiceSettingsPage: [String]] = [
-            .dictation: [voice.localRecognition, language == .ru ? "Микрофон" : "Microphone"],
+            .dictation: [voice.localRecognition] + (language == .ru
+                ? ["Микрофон", "Горячая клавиша", "Сочетание", "По нажатию", "Удерживать"]
+                : ["Microphone", "Keyboard shortcut", "Press to toggle", "Hold to dictate"]),
             .models: ["GigaAM", "Whisper", "Parakeet", "GGUF", "GGML"],
             .meetings: [voice.recordMeeting, voice.codex],
             .translation: [voice.translator, language == .ru ? "Скачать языки" : "Download languages"],

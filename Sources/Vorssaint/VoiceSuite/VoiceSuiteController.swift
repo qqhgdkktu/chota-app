@@ -3,7 +3,7 @@ import Carbon
 import Combine
 
 @MainActor
-final class VoiceSuiteController: NSObject {
+final class VoiceSuiteController: ObservableObject {
     static let shared = VoiceSuiteController()
 
     let dictation = VoiceDictation()
@@ -11,52 +11,151 @@ final class VoiceSuiteController: NSObject {
     let meetings = VoiceMeetings()
     let face = VoiceFace()
     let updates = VoiceUpdates()
+    static let defaultShortcut = GlobalShortcut(keyCode: Int64(kVK_Space), modifiers: [.control, .option])
+    @Published private(set) var shortcut = GlobalShortcut.saved(
+        for: DefaultsKey.chotaDictationShortcut, fallback: VoiceSuiteController.defaultShortcut
+    )
+    @Published private(set) var shortcutActive = false
+    @Published private(set) var dictationMode =
+        UserDefaults.standard.string(forKey: DefaultsKey.chotaDictationMode)
+            .flatMap(VoiceDictationMode.init(rawValue:)) ?? .toggle
+
     private var hotKey: EventHotKeyRef?
+    private var hotKeyID: UInt32 = 0
+    private var gesture = VoiceDictationKeyGesture()
+    private var pendingStart: Task<Void, Never>?
+    private var startID: UUID?
     private var events: EventHandlerRef?
     private var commandSource: DispatchSourceFileSystemObject?
     private var captureObservation: AnyCancellable?
+    private var sessionObservation: AnyCancellable?
     private var handlingCommand = false
 
-    var shortcutActive: Bool { hotKey != nil }
     var hasActiveMeeting: Bool { meetings.isRecording }
 
     func start(onCaptureChange: @escaping (Bool, Bool) -> Void) {
         guard captureObservation == nil else { return }
         captureObservation = dictation.$isRecording.combineLatest(meetings.$isRecording)
             .sink { onCaptureChange($0, $1) }
+        let workspace = NSWorkspace.shared.notificationCenter
+        sessionObservation = workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification)
+            .merge(with: workspace.publisher(for: NSWorkspace.screensDidSleepNotification))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.shortcutPhase == .capturing else { return }
+                self.pendingStart?.cancel()
+                self.startID = nil
+                self.pendingStart = nil
+                self.gesture = VoiceDictationKeyGesture()
+                self.dictation.cancel()
+            }
 
-        let key = EventHotKeyID(signature: 0x5653_5643, id: 1)
         var types = [
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))
         ]
-        let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             guard let event, let userData else { return OSStatus(eventNotHandledErr) }
             var key = EventHotKeyID()
             let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
                                            EventParamType(typeEventHotKeyID), nil,
                                            MemoryLayout<EventHotKeyID>.size, nil, &key)
-            guard status == noErr, key.signature == 0x5653_5643, key.id == 1 else {
+            guard status == noErr, key.signature == 0x5653_5643 else {
                 return OSStatus(eventNotHandledErr)
             }
             let owner = Unmanaged<VoiceSuiteController>.fromOpaque(userData).takeUnretainedValue()
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
-            Task { @MainActor in
-                guard !owner.dictation.isPreview else { return }
-                if pressed {
-                    await owner.dictation.start()
-                } else {
-                    await owner.dictation.stop()
-                }
-            }
+            MainActor.assumeIsolated { owner.receiveHotKey(id: key.id, pressed: pressed) }
             return noErr
         }, types.count, &types, Unmanaged.passUnretained(self).toOpaque(), &events)
-        if installed == noErr {
-            RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey), key,
-                                GetApplicationEventTarget(), 0, &hotKey)
-        }
-
+        resumeShortcut()
         watchCommands()
+    }
+
+    /// Register the candidate first so an occupied key leaves the old shortcut intact.
+    func setShortcut(_ candidate: GlobalShortcut) -> Bool {
+        guard candidate.isValid, !dictation.isBusy, pendingStart == nil else { return false }
+        if candidate == shortcut && shortcutActive { return true }
+        guard !ShortcutCapture.isCapturing, registerShortcut(candidate) else { return false }
+        shortcut = candidate
+        UserDefaults.standard.set(candidate.storageValue, forKey: DefaultsKey.chotaDictationShortcut)
+        return true
+    }
+
+    func setDictationMode(_ mode: VoiceDictationMode) {
+        guard mode != dictationMode, !dictation.isBusy, pendingStart == nil else { return }
+        dictationMode = mode
+        UserDefaults.standard.set(mode.rawValue, forKey: DefaultsKey.chotaDictationMode)
+    }
+
+    func suspendShortcut() {
+        // A recorder opens while another window holds the key only if the
+        // user moves focus. Finish that held recording before losing key-up.
+        if gesture.receive(pressed: false, mode: dictationMode, phase: shortcutPhase) == .stop {
+            stopShortcutSession()
+        }
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = nil
+        shortcutActive = false
+    }
+
+    func resumeShortcut() {
+        guard hotKey == nil, !ShortcutCapture.isCapturing else { return }
+        _ = registerShortcut(shortcut)
+    }
+
+    private func registerShortcut(_ candidate: GlobalShortcut) -> Bool {
+        guard events != nil else { return false }
+        let nextID = hotKeyID &+ 1
+        let key = EventHotKeyID(signature: 0x5653_5643, id: nextID)
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(candidate.carbonKeyCode, candidate.carbonModifiers, key,
+                                         GetApplicationEventTarget(), 0, &ref)
+        guard status == noErr, let ref else { return false }
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = ref
+        hotKeyID = nextID
+        gesture = VoiceDictationKeyGesture()
+        shortcutActive = true
+        return true
+    }
+
+    private var shortcutPhase: VoiceDictationKeyGesture.Phase {
+        pendingStart == nil ? dictation.shortcutPhase : .capturing
+    }
+
+    private func receiveHotKey(id: UInt32, pressed: Bool) {
+        guard id == hotKeyID, shortcutActive, !ShortcutCapture.isCapturing else { return }
+        if dictation.isPreview {
+            // Track key-up in the practice view too without changing its recording.
+            _ = gesture.receive(pressed: pressed, mode: dictationMode, phase: .transcribing)
+            return
+        }
+        switch gesture.receive(pressed: pressed, mode: dictationMode, phase: shortcutPhase) {
+        case .start:
+            let id = UUID()
+            startID = id
+            pendingStart = Task { [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                await dictation.start()
+                guard startID == id else { return }
+                startID = nil
+                pendingStart = nil
+            }
+        case .stop:
+            stopShortcutSession()
+        case nil:
+            break
+        }
+    }
+
+    private func stopShortcutSession() {
+        pendingStart?.cancel()
+        startID = nil
+        pendingStart = nil
+        // Change capture state before the next key event. Only recognition
+        // itself continues asynchronously.
+        dictation.finishCapture()
     }
 
     private func watchCommands() {
@@ -113,5 +212,20 @@ final class VoiceSuiteController: NSObject {
             try? VoiceIPC.put(reply, at: VoiceIPC.replyURL(id))
         }
         return true
+    }
+}
+
+extension VoiceDictationMode {
+    func shortcutHint(_ shortcut: GlobalShortcut, language: AppLanguage) -> String {
+        let label = shortcut.displayString
+        let russianLabel = label.replacingOccurrences(of: "Space", with: "Пробел")
+        switch self {
+        case .toggle:
+            return VoiceCopy.text("Нажми \(russianLabel), чтобы начать. Нажми ещё раз, чтобы закончить.",
+                                  "Press \(label) to start. Press it again to finish.", language: language)
+        case .hold:
+            return VoiceCopy.text("Удерживай \(russianLabel), пока говоришь. Отпусти, чтобы закончить.",
+                                  "Hold \(label) while you speak. Release to finish.", language: language)
+        }
     }
 }

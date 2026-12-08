@@ -10,7 +10,7 @@ Chota is an open-source macOS app for dictation, meeting recording, and offline 
 
 | Task | Getting started |
 | --- | --- |
-| Dictate into a text field | Hold **Control–Option–Space**, speak, and release. Enable Accessibility for automatic paste. |
+| Dictate into a text field | Press **Control–Option–Space** once to start and again to finish. Change the shortcut or switch to hold mode in **Settings → Dictation**. Enable Accessibility for automatic paste. |
 | Record a meeting | Open **Settings → Meetings**. Record your microphone and the Mac's audio on separate tracks, then get a local Markdown transcript. |
 | Translate text | Open **Translator** from the menu bar or Dynamic Island. Pick two languages, translate, and copy. Download a language pack once to use it offline. |
 | Change speech models | Open **Settings → Speech models**. Download one from the catalog or import a compatible GGUF or Whisper GGML file. |

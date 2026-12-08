@@ -6,6 +6,7 @@
 
 - On-device dictation, meeting transcription, and offline translation in one menu-bar app.
 - A bilingual first-run guide with a practice dictation.
+- A configurable dictation shortcut with press-to-toggle and hold-to-dictate modes.
 - A downloadable speech model catalog and custom model import.
 - Meeting recording and transcript tools for Codex.
 - A keep-awake timer and translator in Dynamic Island.

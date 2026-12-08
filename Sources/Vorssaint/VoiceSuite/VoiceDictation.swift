@@ -26,6 +26,11 @@ final class VoiceDictation: ObservableObject {
     private var capture: DictationCapture?
     private var transcription: Task<String, Error>?
 
+    var shortcutPhase: VoiceDictationKeyGesture.Phase {
+        if transcription != nil { return .transcribing }
+        return session == nil ? .ready : .capturing
+    }
+
     func start(previewID: UUID? = nil) async {
         guard session == nil, transcription == nil else { return }
         self.previewID = previewID
@@ -62,10 +67,16 @@ final class VoiceDictation: ObservableObject {
     }
 
     func stop() async {
-        guard let session, transcription == nil else { return }
+        guard let task = finishCapture() else { return }
+        await task.value
+    }
+
+    @discardableResult
+    func finishCapture() -> Task<Void, Never>? {
+        guard let session, transcription == nil else { return nil }
         guard let capture else {
             clearSession(status: VoiceCopy.text("Готово к диктовке", "Ready to dictate"))
-            return
+            return nil
         }
 
         isRecording = false
@@ -73,11 +84,11 @@ final class VoiceDictation: ObservableObject {
         do {
             guard try capture.stop() else {
                 clearSession(status: VoiceCopy.text("Звук не записан.", "No audio was recorded."))
-                return
+                return nil
             }
         } catch {
             clearSession(status: error.localizedDescription)
-            return
+            return nil
         }
 
         status = VoiceCopy.text("Локальное распознавание…", "Transcribing on your Mac…")
@@ -89,6 +100,10 @@ final class VoiceDictation: ObservableObject {
         }
         transcription = task
 
+        return Task { await complete(task, session: session) }
+    }
+
+    private func complete(_ task: Task<String, Error>, session: Session) async {
         do {
             let text = try await task.value
             guard self.session?.id == session.id else { return }

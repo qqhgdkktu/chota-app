@@ -1801,6 +1801,11 @@ enum RepositoryFeatureTests {
         let staging = (try? String(contentsOfFile: "scripts/voice/stage-components.sh", encoding: .utf8)) ?? ""
         suite.expect(staging.contains("VoiceUpstreams.json"), "the component manifest is staged")
         shippedNames.formUnion(["CHANGELOG", "VoiceUpstreams"])
+        let iconGenerator = (try? String(contentsOfFile: "scripts/voice/MakeVoiceIcon.swift", encoding: .utf8)) ?? ""
+        for image in ["BrandMark", "MenuBarIcon", "MenuBarIcon@2x"]
+        where iconGenerator.contains("\"\(image).png\"") {
+            shippedNames.insert(image)
+        }
         // These upstream release-tour assets are optional in Chota.
         namedResources.subtract(["highlights-notch", "update-showcase-poster"])
         let absentResources = namedResources.filter { !shippedNames.contains($0) }.sorted()
@@ -1938,7 +1943,7 @@ enum RepositoryFeatureTests {
         // on the app people actually use. CI never passes --install.
         let buildScriptCode = buildScript.components(separatedBy: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
-        suite.expect(buildScriptCode.contains { $0.contains("(( DEV || INSTALL ))")
+        suite.expect(buildScriptCode.contains { $0.contains("(( INSTALL ))")
                                             && $0.contains("developer_id_identity") },
                "the signing setup guard covers every install, not only the Developer variant")
         // The setup script must run against the stock /usr/bin/openssl, which

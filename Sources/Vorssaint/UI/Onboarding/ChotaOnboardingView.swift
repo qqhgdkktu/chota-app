@@ -6,6 +6,7 @@ struct ChotaOnboardingView: View {
 
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject var dictation: VoiceDictation
+    @ObservedObject private var shortcuts = VoiceSuiteController.shared
     let finish: (SettingsPage?) -> Void
 
     @State private var page: Page = .welcome
@@ -17,8 +18,16 @@ struct ChotaOnboardingView: View {
 
     private func tr(_ ru: String, _ en: String) -> String { l10n.language == .ru ? ru : en }
     private var runningSample: Bool { sampleID != nil && dictation.isPreview }
-    private var sampleText: String? { sampleID == dictation.previewID ? dictation.previewText : nil }
-    private var sampleStatus: String? { sampleID == dictation.previewID ? dictation.status : nil }
+    private var hasSample: Bool {
+        guard let sampleID else { return false }
+        return sampleID == dictation.previewID
+    }
+    private var sampleText: String? { hasSample ? dictation.previewText : nil }
+    private var sampleStatus: String? { hasSample ? dictation.status : nil }
+    private var guideLanguage: Binding<AppLanguage> {
+        Binding(get: { l10n.language == .ru ? .ru : .enUS },
+                set: { l10n.language = $0 })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -26,16 +35,14 @@ struct ChotaOnboardingView: View {
                 Label("Chota", systemImage: "waveform")
                     .font(.headline.weight(.semibold))
                 Spacer()
-                Picker(tr("Язык", "Language"), selection: $l10n.language) {
+                Picker(tr("Язык", "Language"), selection: guideLanguage) {
                     Text("Русский").tag(AppLanguage.ru)
                     Text("English").tag(AppLanguage.enUS)
-                    if l10n.language != .ru && l10n.language != .enUS {
-                        Text(l10n.language.displayName).tag(l10n.language)
-                    }
                 }
+                .pickerStyle(.segmented)
                 .labelsHidden()
                 .accessibilityLabel(tr("Язык", "Language"))
-                .fixedSize()
+                .frame(width: 174)
             }
             .padding(.bottom, 20)
 
@@ -169,9 +176,8 @@ struct ChotaOnboardingView: View {
             .frame(height: 57)
             .padding(11)
             .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
-            if VoiceSuiteController.shared.shortcutActive {
-                Text(tr("В другом приложении удерживай ⌃⌥Пробел, чтобы диктовать.",
-                        "In another app, hold ⌃⌥Space to dictate."))
+            if shortcuts.shortcutActive {
+                Text(shortcuts.dictationMode.shortcutHint(shortcuts.shortcut, language: l10n.language))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
